@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>11반 영화관 좌석 선택</title>
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Black+Han+Sans&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#141217;--panel:#1f1c24;--line:#34303b;--ink:#f3f0ea;--mute:#a59fae;--accent:#ffcf3f;--mine:#2fbf71;--taken:#2a2730;--red:#ff5d5d;--c2:#ff3b3b;--c11:#4d7cff;--c6:#f5e12a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Gowun Dodum",system-ui,sans-serif;overflow-x:clip}
+main{max-width:860px;margin:0 auto;padding:16px 16px 48px}
+h1{font:400 30px/1.1 "Black Han Sans",sans-serif;margin:8px 0 4px;letter-spacing:.5px}
+h2{font:400 21px/1.2 "Black Han Sans",sans-serif;margin:0 0 10px}
+.sub{color:var(--mute);margin:0 0 14px;font-size:15px}
+.status{display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:12px;background:var(--panel);margin-bottom:14px;font-size:16px}
+.dot{width:12px;height:12px;border-radius:50%;background:var(--red);flex:none}
+.status.on .dot{background:var(--mine);box-shadow:0 0 0 6px rgba(47,191,113,.2)}
+input,button{font:inherit;font-size:16px;border-radius:10px;border:1px solid var(--line);background:#100e13;color:var(--ink);padding:10px 12px;min-height:44px}
+input:focus,button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button{background:var(--accent);color:#1a1500;border:0;font-weight:700;cursor:pointer}
+button.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+button:disabled{opacity:.45;cursor:default}
+
+/* 번호 고르기 */
+.nums{display:grid;grid-template-columns:repeat(auto-fill,minmax(68px,1fr));gap:8px}
+.num{min-height:66px;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#2b2733;color:var(--ink);border:2px solid transparent;font:400 26px/1 "Black Han Sans",sans-serif;padding:6px 2px}
+.num small{font:400 13px "Gowun Dodum",sans-serif;color:var(--mine);margin-top:4px;min-height:16px}
+.num:hover{border-color:var(--accent)}
+.mehead{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.mehead b{font:400 30px "Black Han Sans",sans-serif;color:var(--accent)}
+
+/* 영화관 */
+.hall{background:linear-gradient(#1b1820,#121015);border-radius:16px;border:1px solid var(--line);padding:14px 0 16px}
+.screen{margin:0 auto 18px;width:80%;height:30px;border-radius:50% 50% 0 0/100% 100% 0 0;border-top:5px solid var(--accent);box-shadow:0 -10px 30px rgba(255,207,63,.35);text-align:center;font:400 14px "Black Han Sans";letter-spacing:8px;color:var(--accent);padding-top:6px}
+.scroll{position:relative;overflow-x:auto;padding:0 12px 6px}
+.blocks{display:flex;gap:10px;width:max-content;margin:0 auto;align-items:flex-start}
+.blk{border:3px solid;border-radius:8px;padding:6px}
+.blk h3{margin:0 0 6px;text-align:center;font:400 17px "Black Han Sans",sans-serif}
+.blk .g{display:grid;gap:4px}
+.b2{border-color:var(--c2)}.b2 h3{color:var(--c2)}
+.b6{border-color:var(--c6)}.b6 h3{color:var(--c6)}
+.b11{border-color:var(--c11);background:rgba(77,124,255,.08)}.b11 h3{color:#8fb0ff}
+.o .g{grid-template-columns:repeat(4,32px)}
+.o .seat{font-size:11px}
+.b11 .g{grid-template-columns:repeat(4,54px);gap:6px}
+.seat{min-height:40px;padding:2px;border-radius:7px 7px 4px 4px;border:2px solid transparent;font-weight:700;font-size:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1;background:#3a3641;color:#8a8492}
+.o .seat{cursor:not-allowed}
+.seat.none{background:transparent;border:1px dashed #3a3641}
+.b11 .seat{min-height:56px;font-size:15px;background:#6c6478;color:var(--ink);cursor:pointer}
+.b11 .seat small{font-weight:400;font-size:12px;margin-top:3px;color:#cfc8d8}
+.b11 .seat:hover:not(:disabled){border-color:var(--accent)}
+.b11 .seat.taken{background:var(--taken);color:#77707f;cursor:not-allowed;opacity:1}
+.b11 .seat.taken small{color:#8d8696}
+.b11 .seat.mine{background:var(--mine);color:#03160b;opacity:1}
+.b11 .seat.mine small{color:#03160b}
+.b11 .seat:disabled{opacity:.75}
+.seat.pending{opacity:.5!important}
+.gap{min-height:40px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;justify-content:center;margin-top:12px;font-size:14px;color:var(--mute);padding:0 10px}
+.legend i{display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;margin-right:5px}
+.hint{text-align:center;color:var(--mute);font-size:13px;margin:6px 0 0}
+.msg{min-height:26px;margin:12px 0 0;text-align:center;font-size:16px}
+.msg.err{color:var(--red)}.msg.ok{color:var(--mine)}
+.mybox{margin-top:14px;padding:14px;border-radius:12px;background:var(--panel);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.mybox b{color:var(--mine);font-size:22px}
+
+section.notice{margin-top:22px;background:#fff6d6;color:#231c00;border-radius:16px;padding:18px 18px 8px}
+.notice h2{color:#231c00}
+.notice ol{margin:0;padding-left:22px}
+.notice li{margin-bottom:9px}
+.notice li b{background:#ffe27a;padding:0 3px;border-radius:3px}
+.notice h3{font-size:16px;margin:16px 0 8px}
+
+.teacher .top{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px;align-items:center;margin-bottom:14px}
+.big{font-size:20px;min-height:60px;padding:0 22px}
+.big.close{background:var(--red);color:#fff}
+.qr{background:#fff;padding:12px;border-radius:12px;display:inline-block}
+.qrwrap{display:flex;gap:16px;align-items:center;flex-wrap:wrap;background:var(--panel);padding:14px;border-radius:12px;margin-bottom:14px}
+.qrwrap a{color:var(--accent);word-break:break-all;font-size:14px}
+.count{font:400 34px "Black Han Sans";color:var(--accent)}
+table{width:100%;border-collapse:collapse;margin-top:10px;font-size:15px}
+td,th{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.login{max-width:360px;margin:60px auto;display:grid;gap:10px}
+.hide{display:none!important}
+@media(max-width:420px){h1{font-size:26px}.teacher .top{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<main id="app">
+  <h1>11반 영화관 좌석 선택</h1>
+  <p class="sub">5관 · 12월 24일 · 선착순</p>
+
+  <!-- 교사 로그인 -->
+  <div id="tLogin" class="login hide">
+    <h2>교사용 화면</h2>
+    <input id="pin" type="password" inputmode="numeric" placeholder="교사 비밀번호" autocomplete="off">
+    <button id="pinBtn">들어가기</button>
+    <p id="pinMsg" class="msg err"></p>
+  </div>
+
+  <!-- 교사 패널 -->
+  <div id="tPanel" class="teacher hide">
+    <div class="top">
+      <div>
+        <div id="tStatus" class="status"><span class="dot"></span><span id="tStatusTxt">닫힘</span></div>
+        <div>선택 완료 <span id="tCount" class="count">0</span> / <span id="tTotal">26</span>명</div>
+      </div>
+      <button id="toggleBtn" class="big">좌석 선택 오픈</button>
+    </div>
+    <div class="qrwrap">
+      <div class="qr" id="qr"></div>
+      <div>
+        <h2>학생 접속 QR</h2>
+        <p class="sub">교실 TV에 이 화면을 띄우고 찍게 하세요.</p>
+        <a id="stuUrl" href="#" target="_blank"></a>
+      </div>
+    </div>
+    <p class="sub">11반 좌석을 두 번 누르면 그 학생의 선택을 취소할 수 있어요.</p>
+  </div>
+
+  <!-- 학생 1단계: 번호 고르기 -->
+  <div id="stepNo" class="hide">
+    <div id="sStatus1" class="status"><span class="dot"></span><span id="sStatusTxt1">연결 중…</span></div>
+    <h2>내 번호를 눌러 주세요</h2>
+    <div class="nums" id="nums"></div>
+  </div>
+
+  <!-- 학생 2단계: 좌석 고르기 -->
+  <div id="stepSeat" class="hide">
+    <div class="mehead">
+      <span><b id="meNo"></b> 의 좌석 고르기</span>
+      <button id="backBtn" class="ghost">번호 다시 고르기</button>
+    </div>
+    <div id="sStatus" class="status"><span class="dot"></span><span id="sStatusTxt">연결 중…</span></div>
+  </div>
+
+  <!-- 좌석도 -->
+  <div id="hallBox" class="hide">
+    <div class="hall">
+      <div class="screen">SCREEN</div>
+      <div class="scroll" id="hallScroll"><div class="blocks" id="blocks"></div></div>
+      <p class="hint">2반·6반 자리는 선택할 수 없어요. 옆으로 밀면 더 보여요.</p>
+      <div class="legend">
+        <span><i style="background:#6c6478"></i>선택 가능</span>
+        <span><i style="background:var(--taken);border:1px solid #555"></i>이미 선택됨</span>
+        <span><i style="background:var(--mine)"></i>내 자리</span>
+      </div>
+    </div>
+    <p id="msg" class="msg"></p>
+    <div id="mybox" class="mybox hide">
+      <span>내 자리 <b id="mySeat"></b></span>
+      <button id="cancelBtn" class="ghost">선택 취소</button>
+    </div>
+  </div>
+
+  <!-- 교사용 명단 -->
+  <div id="tList" class="hide">
+    <h2 style="margin-top:22px">좌석 명단 (번호순)</h2>
+    <table><thead><tr><th>번호</th><th>좌석</th></tr></thead><tbody id="tBody"></tbody></table>
+    <p id="tMissing" class="sub" style="margin-top:10px"></p>
+    <div class="row">
+      <button id="copyBtn" class="ghost">명단 복사</button>
+      <button id="resetBtn" class="ghost">전체 초기화</button>
+    </div>
+    <p id="tMsg" class="msg"></p>
+  </div>
+
+  <!-- 안내 사항 -->
+  <section class="notice">
+    <h2>꼭 지켜 주세요</h2>
+    <ol>
+      <li><b>24일 8시 20분</b>에 학교에서 출발합니다. 늦지 않게 일찍 등교하세요.</li>
+      <li>극장에서 따로 <b>음식을 구매하지 않습니다.</b></li>
+      <li>공공장소에서 <b>위험한 장난, 남에게 피해 주는 행동</b>은 하지 않습니다.</li>
+    </ol>
+    <h3>영화관에서</h3>
+    <ol start="4">
+      <li>상영 중에는 휴대폰을 <b>무음 또는 전원 끄기</b>로 하고, 화면 밝기 때문에 사용하지 않습니다.</li>
+      <li>영화 화면을 <b>촬영·녹화하는 것은 불법</b>입니다. 사진도 찍지 않습니다.</li>
+      <li>여기서 고른 <b>내 자리에만</b> 앉고, 마음대로 자리를 바꾸지 않습니다.</li>
+      <li>상영 중 큰 소리로 떠들지 않고, 앞좌석을 발로 차거나 발을 올리지 않습니다.</li>
+      <li>화장실은 되도록 <b>상영 전에</b> 미리 다녀오고, 상영 중에 나갈 때는 다른 관객에게 방해되지 않게 조용히 다녀옵니다.</li>
+      <li>입장할 때 <b>비상구 위치</b>를 확인하고, 이동할 때는 인솔 선생님을 따라 함께 움직입니다.</li>
+      <li>나갈 때 내 자리 주변 쓰레기와 소지품을 챙깁니다.</li>
+    </ol>
+  </section>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="config.js"></script>
+<script>
+{
+const API_URL = (window.SEAT_CONFIG && window.SEAT_CONFIG.API_URL) || '';
+const MODE = new URLSearchParams(location.search).get('mode') === 'teacher' ? 'teacher' : 'student';
+const APP_URL = location.origin + location.pathname;   // 학생용 주소 (QR)
+let CLASS_SIZE = 0;                                    // 서버에서 받아옴
+const ROWS = ['A','B','C','D','E','F','G'];
+// 5관 배치: 2반(빨강) · 11반(파랑, 우리 반) · 6반(노랑)
+const BLOCKS = [
+  { key:'b2',  name:'2반',  cols:[3,4,5,6],     g:[4,5,6],    none:[3] },
+  { key:'b11', name:'11반', cols:[7,8,9,10],    g:[7,8],      none:[] },
+  { key:'b6',  name:'6반',  cols:[11,12,13,14], g:[12,13,14], none:[11] }
+];
+const SEATS = [];
+ROWS.forEach(r => (r === 'G' ? [7,8] : [7,8,9,10]).forEach(c => SEATS.push(r + c)));
+
+const $ = id => document.getElementById(id);
+let state = { open:false, seats:{}, ver:-1 };
+let myNo = '';
+let pin = '';
+let busy = false;
+const store = {
+  get(k){ try { return localStorage.getItem(k) || ''; } catch(e){ return ''; } },
+  set(k,v){ try { localStorage.setItem(k,v); } catch(e){} }
+};
+
+// 저장 서버(Google Apps Script) 호출. text/plain 이라 CORS 사전요청 없이 동작
+async function call(fn, args){
+  if (!API_URL) throw '저장 서버 주소(config.js)가 아직 설정되지 않았어요.';
+  let res;
+  try {
+    res = await fetch(API_URL, { method:'POST', headers:{ 'Content-Type':'text/plain;charset=utf-8' }, body: JSON.stringify({ fn, args }) });
+  } catch(e) { throw '인터넷 연결을 확인해 주세요.'; }
+  let j;
+  try { j = await res.json(); } catch(e) { throw '서버 응답이 이상해요. 잠시 후 다시 해 주세요.'; }
+  if (!j.ok) throw j.error || '오류가 났어요.';
+  return j.data;
+}
+function show(id, on){ $(id).classList.toggle('hide', !on); }
+function say(el, text, kind){ el.textContent = text; el.className = 'msg' + (kind ? ' ' + kind : ''); }
+function el(tag, cls, text){ const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+
+// ---------- 좌석도 그리기 ----------
+const blocksEl = $('blocks');
+BLOCKS.forEach(B => {
+  const box = el('div', 'blk ' + B.key + (B.key === 'b11' ? '' : ' o'));
+  box.id = 'blk-' + B.key;
+  box.append(el('h3', '', B.key === 'b11' ? '11반 (우리 반)' : B.name));
+  const g = el('div', 'g');
+  ROWS.forEach(r => B.cols.forEach(c => {
+    const id = r + c;
+    if (r === 'G' && B.g.indexOf(c) < 0) {
+      g.append(B.none.indexOf(c) >= 0 ? el('div', 'seat none', id) : el('div', 'gap'));
+      return;
+    }
+    if (B.key !== 'b11') {
+      const s = el('div', 'seat', id);
+      s.setAttribute('aria-label', B.name + ' ' + id + ' (선택 불가)');
+      g.append(s); return;
+    }
+    const b = el('button', 'seat'); b.id = 's-' + id; b.type = 'button';
+    b.append(el('span', '', id), el('small', '', ''));
+    b.addEventListener('click', () => onSeat(id));
+    g.append(b);
+  }));
+  box.append(g);
+  blocksEl.append(box);
+});
+function centerOurs(){
+  const sc = $('hallScroll'), b = $('blk-b11');
+  if (sc.scrollWidth > sc.clientWidth) sc.scrollLeft = b.offsetLeft - (sc.clientWidth - b.offsetWidth) / 2;
+}
+// 화면 크기·글꼴이 바뀌면 다시 11반을 가운데로 (학생이 직접 밀기 전까지)
+let touchedHall = false;
+['pointerdown','touchstart','wheel'].forEach(t => $('hallScroll').addEventListener(t, () => { touchedHall = true; }, { passive:true }));
+const hallRO = new ResizeObserver(() => { if (!touchedHall) centerOurs(); });
+hallRO.observe($('hallScroll')); hallRO.observe(blocksEl);
+
+// ---------- 번호 버튼 ----------
+const numsEl = $('nums');
+function buildNums(){
+  numsEl.textContent = '';
+  for (let n = 1; n <= CLASS_SIZE; n++) {
+    const b = el('button', 'num'); b.type = 'button'; b.id = 'n-' + n;
+    b.append(el('span', '', n), el('small', '', ''));
+    b.addEventListener('click', () => pickNo(String(n)));
+    numsEl.append(b);
+  }
+}
+
+function seatOf(no){ return Object.keys(state.seats).find(id => state.seats[id].no === no) || ''; }
+
+function render(){
+  const taken = Object.keys(state.seats).length;
+  const mine = MODE === 'student' ? seatOf(myNo) : '';
+  const canPick = MODE === 'student' && state.open && !!myNo;
+
+  SEATS.forEach(id => {
+    const b = $('s-' + id), who = state.seats[id], small = b.querySelector('small');
+    b.classList.remove('taken','mine');
+    if (who) {
+      if (id === mine) { b.classList.add('mine'); small.textContent = '내 자리'; }
+      else { b.classList.add('taken'); small.textContent = who.no + '번'; }
+      b.setAttribute('aria-label', id + ' ' + who.no + '번 선택됨');
+    } else {
+      small.textContent = '';
+      b.setAttribute('aria-label', id + ' 빈자리');
+    }
+    b.disabled = MODE === 'student' ? (!canPick || (!!who && id !== mine)) : !who;
+  });
+
+  if (MODE === 'student') {
+    for (let n = 1; n <= CLASS_SIZE; n++) $('n-' + n).querySelector('small').textContent = seatOf(String(n));
+    const txt1 = state.open ? '좌석 선택이 열렸어요! 번호를 누르세요.' : '아직 닫혀 있어요. 번호를 먼저 눌러 두고 기다리세요.';
+    const wait = lastErr ? '연결 안 됨: ' + lastErr : '연결 중…';
+    $('sStatus1').classList.toggle('on', state.open); $('sStatusTxt1').textContent = state.ver < 0 ? wait : txt1;
+    $('sStatus').classList.toggle('on', state.open);
+    $('sStatusTxt').textContent = state.ver < 0 ? wait : state.open
+      ? '선택 가능! 파란 칸의 빈자리를 누르세요 (남은 자리 ' + (SEATS.length - taken) + '석)'
+      : '아직 닫혀 있어요. 선생님이 오픈하면 바로 고를 수 있어요.';
+    $('meNo').textContent = myNo + '번';
+    show('mybox', !!mine);
+    $('mySeat').textContent = mine;
+    $('cancelBtn').disabled = !state.open;
+  } else {
+    $('tStatus').classList.toggle('on', state.open);
+    $('tStatusTxt').textContent = state.open ? '열림 — 학생들이 선택 중' : '닫힘';
+    $('toggleBtn').textContent = state.open ? '선택 마감하기' : '좌석 선택 오픈';
+    $('toggleBtn').classList.toggle('close', state.open);
+    $('tCount').textContent = taken;
+    $('tTotal').textContent = CLASS_SIZE;
+    const rows = Object.keys(state.seats).map(id => [state.seats[id].no, id]).sort((a,b) => a[0] - b[0]);
+    const body = $('tBody'); body.textContent = '';
+    rows.forEach(r => { const tr = el('tr'); r.forEach(v => tr.append(el('td', '', v))); body.append(tr); });
+    const missing = [];
+    for (let n = 1; n <= CLASS_SIZE; n++) if (!seatOf(String(n))) missing.push(n);
+    $('tMissing').textContent = missing.length ? '아직 안 고른 번호: ' + missing.join(', ') : '모두 골랐어요.';
+  }
+}
+
+function apply(s){
+  if (!s || typeof s.ver !== 'number') return;
+  if (s.classSize && s.classSize !== CLASS_SIZE) {
+    CLASS_SIZE = s.classSize; buildNums();
+    if (myNo && Number(myNo) > CLASS_SIZE) { myNo = ''; store.set('seat_no', ''); if (MODE === 'student') showStep(); }
+  }
+  state = s; render();
+}
+
+// ---------- 실시간 갱신 (폴링) ----------
+let fails = 0, lastErr = '';
+async function poll(){
+  try { const s = await call('getState', []); fails = 0; lastErr = ''; if (s.ver !== state.ver || s.classSize !== CLASS_SIZE) apply(s); }
+  catch(e){ fails++; lastErr = String(e); if (state.ver < 0) render(); }
+  const base = state.open ? 2000 : 3500;
+  setTimeout(poll, base + Math.random() * 1200 + Math.min(fails, 5) * 1500);
+}
+
+// ---------- 학생 동작 ----------
+function pickNo(no){
+  myNo = no; store.set('seat_no', no);
+  say($('msg'), '');
+  showStep();
+  window.scrollTo(0, 0);
+}
+function showStep(){
+  const has = !!myNo;
+  show('stepNo', !has); show('stepSeat', has); show('hallBox', has);
+  render();
+  if (has) centerOurs();
+}
+async function onSeat(id){
+  if (MODE === 'teacher') return teacherSeat(id);
+  if (busy || !myNo || id === seatOf(myNo)) return;
+  busy = true;
+  const msg = $('msg'), b = $('s-' + id);
+  b.classList.add('pending');
+  say(msg, id + ' 선택하는 중…');
+  try {
+    apply(await call('claimSeat', [id, myNo]));
+    say(msg, myNo + '번, ' + id + ' 좌석이 내 자리가 되었어요!', 'ok');
+  } catch(e) {
+    say(msg, e, 'err');
+    try { apply(await call('getState', [])); } catch(_){}
+  }
+  b.classList.remove('pending'); busy = false;
+}
+async function cancelMine(){
+  if (busy) return; busy = true;
+  try { apply(await call('releaseMine', [myNo])); say($('msg'), '선택을 취소했어요.', 'ok'); }
+  catch(e){ say($('msg'), e, 'err'); }
+  busy = false;
+}
+
+// ---------- 교사 동작 ----------
+let pendingRelease = '', pendingReset = false;
+async function teacherSeat(id){
+  const who = state.seats[id]; if (!who) return;
+  const m = $('tMsg');
+  if (pendingRelease !== id) { pendingRelease = id; say(m, id + ' (' + who.no + '번) 선택을 취소하려면 한 번 더 누르세요.', 'err'); return; }
+  pendingRelease = '';
+  try { apply(await call('teacherRelease', [pin, id])); say(m, id + ' 좌석을 비웠어요.', 'ok'); } catch(e){ say(m, e, 'err'); }
+}
+async function toggleOpen(){
+  $('toggleBtn').disabled = true;
+  try { apply(await call('setOpen', [pin, !state.open])); } catch(e){ say($('tMsg'), e, 'err'); }
+  $('toggleBtn').disabled = false;
+}
+async function resetAll(){
+  const m = $('tMsg');
+  if (!pendingReset) { pendingReset = true; say(m, '모든 좌석 선택이 지워지고 닫힘 상태가 됩니다. 정말이면 한 번 더 누르세요.', 'err'); return; }
+  pendingReset = false;
+  try { apply(await call('resetAll', [pin])); say(m, '초기화했어요.', 'ok'); } catch(e){ say(m, e, 'err'); }
+}
+async function copyList(){
+  const lines = ['번호\t좌석'];
+  for (let n = 1; n <= CLASS_SIZE; n++) lines.push(n + '\t' + seatOf(String(n)));
+  try { await navigator.clipboard.writeText(lines.join('\n')); say($('tMsg'), '명단을 복사했어요. 엑셀이나 한글에 붙여넣기 하세요.', 'ok'); }
+  catch(e){ say($('tMsg'), '복사가 막혀 있어요. 표를 드래그해서 복사하세요.', 'err'); }
+}
+async function login(){
+  const p = $('pin').value.trim();
+  try {
+    apply(await call('teacherLogin', [p]));
+    pin = p; store.set('seat_pin', p);
+    show('tLogin', false); show('tPanel', true); show('hallBox', true); show('tList', true);
+    centerOurs(); buildQR(); poll();
+  } catch(e){ say($('pinMsg'), e, 'err'); }
+}
+function buildQR(){
+  $('stuUrl').textContent = APP_URL; $('stuUrl').href = APP_URL;
+  if (window.QRCode) new QRCode($('qr'), { text: APP_URL, width: 200, height: 200, correctLevel: QRCode.CorrectLevel.M });
+}
+
+// ---------- 시작 ----------
+if (MODE === 'teacher') {
+  show('tLogin', true);
+  $('pinBtn').addEventListener('click', login);
+  $('pin').addEventListener('keydown', e => { if (e.key === 'Enter') login(); });
+  $('toggleBtn').addEventListener('click', toggleOpen);
+  $('resetBtn').addEventListener('click', resetAll);
+  $('copyBtn').addEventListener('click', copyList);
+  const saved = store.get('seat_pin'); if (saved) { $('pin').value = saved; login(); }
+} else {
+  const saved = store.get('seat_no');
+  myNo = Number(saved) >= 1 ? saved : '';   // 학생 수를 받아오면 apply()에서 다시 확인
+  $('backBtn').addEventListener('click', () => { myNo = ''; store.set('seat_no', ''); say($('msg'), ''); showStep(); });
+  $('cancelBtn').addEventListener('click', cancelMine);
+  showStep(); poll();
+}
+}
+</script>
+</body>
+</html>
