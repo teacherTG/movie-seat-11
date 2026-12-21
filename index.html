@@ -6,7 +6,7 @@
 <title>11반 영화관 좌석 선택</title>
 <link href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Black+Han+Sans&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#141217;--panel:#1f1c24;--line:#34303b;--ink:#f3f0ea;--mute:#a59fae;--accent:#ffcf3f;--mine:#2fbf71;--taken:#2a2730;--red:#ff5d5d;--c2:#ff3b3b;--c11:#4d7cff;--c6:#f5e12a}
+:root{--bg:#141217;--panel:#1f1c24;--line:#34303b;--ink:#f3f0ea;--mute:#a59fae;--accent:#ffcf3f;--mine:#2fbf71;--taken:#2a2730;--red:#ff5d5d;--c2:#ff3b3b;--c11:#4d7cff;--c6:#f5e12a;--c8:#3cc8f0}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Gowun Dodum",system-ui,sans-serif;overflow-x:clip}
 main{max-width:860px;margin:0 auto;padding:16px 16px 48px}
@@ -40,8 +40,10 @@ button:disabled{opacity:.45;cursor:default}
 .blk .g{display:grid;gap:4px}
 .b2{border-color:var(--c2)}.b2 h3{color:var(--c2)}
 .b6{border-color:var(--c6)}.b6 h3{color:var(--c6)}
+.b8{border-color:var(--c8)}.b8 h3{color:var(--c8)}
 .b11{border-color:var(--c11);background:rgba(77,124,255,.08)}.b11 h3{color:#8fb0ff}
 .o .g{grid-template-columns:repeat(4,32px)}
+.b8 .g{grid-template-columns:repeat(2,32px) 14px repeat(2,32px)}
 .o .seat{font-size:11px}
 .b11 .g{grid-template-columns:repeat(4,54px);gap:6px}
 .seat{min-height:40px;padding:2px;border-radius:7px 7px 4px 4px;border:2px solid transparent;font-weight:700;font-size:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1;background:#3a3641;color:#8a8492}
@@ -142,7 +144,7 @@ td,th{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left}
     <div class="hall">
       <div class="screen">SCREEN</div>
       <div class="scroll" id="hallScroll"><div class="blocks" id="blocks"></div></div>
-      <p class="hint">2반·6반 자리는 선택할 수 없어요. 옆으로 밀면 더 보여요.</p>
+      <p class="hint">2반·6반·8반 자리는 선택할 수 없어요. 옆으로 밀면 더 보여요.</p>
       <div class="legend">
         <span><i style="background:#6c6478"></i>선택 가능</span>
         <span><i style="background:var(--taken);border:1px solid #555"></i>이미 선택됨</span>
@@ -198,11 +200,12 @@ const MODE = new URLSearchParams(location.search).get('mode') === 'teacher' ? 't
 const APP_URL = location.origin + location.pathname;   // 학생용 주소 (QR)
 let CLASS_SIZE = 0;                                    // 서버에서 받아옴
 const ROWS = ['A','B','C','D','E','F','G'];
-// 5관 배치: 2반(빨강) · 11반(파랑, 우리 반) · 6반(노랑)
+// 5관 배치: 2반(빨강) · 11반(파랑, 우리 반) · 6반(노랑) · 8반(하늘). cols의 0은 통로, skip은 없는 좌석
 const BLOCKS = [
   { key:'b2',  name:'2반',  cols:[3,4,5,6],     g:[4,5,6],    none:[3] },
   { key:'b11', name:'11반', cols:[7,8,9,10],    g:[7,8],      none:[] },
-  { key:'b6',  name:'6반',  cols:[11,12,13,14], g:[12,13,14], none:[11] }
+  { key:'b6',  name:'6반',  cols:[11,12,13,14], g:[12,13,14], none:[11] },
+  { key:'b8',  name:'8반',  cols:[15,16,0,17,18], g:[15,16,17,18], none:[], skip:['A18'] }
 ];
 const SEATS = [];
 ROWS.forEach(r => (r === 'G' ? [7,8] : [7,8,9,10]).forEach(c => SEATS.push(r + c)));
@@ -242,6 +245,7 @@ BLOCKS.forEach(B => {
   const g = el('div', 'g');
   ROWS.forEach(r => B.cols.forEach(c => {
     const id = r + c;
+    if (!c || (B.skip && B.skip.indexOf(id) >= 0)) { g.append(el('div', 'gap')); return; }
     if (r === 'G' && B.g.indexOf(c) < 0) {
       g.append(B.none.indexOf(c) >= 0 ? el('div', 'seat none', id) : el('div', 'gap'));
       return;
