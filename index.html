@@ -64,8 +64,6 @@ button:disabled{opacity:.45;cursor:default}
 .hint{text-align:center;color:var(--mute);font-size:13px;margin:6px 0 0}
 .msg{min-height:26px;margin:12px 0 0;text-align:center;font-size:16px}
 .msg.err{color:var(--red)}.msg.ok{color:var(--mine)}
-.mybox{margin-top:14px;padding:14px;border-radius:12px;background:var(--panel);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
-.mybox b{color:var(--mine);font-size:22px}
 
 section.notice{margin-top:22px;background:#fff6d6;color:#231c00;border-radius:16px;padding:18px 18px 8px}
 .notice h2{color:#231c00}
@@ -85,6 +83,24 @@ table{width:100%;border-collapse:collapse;margin-top:10px;font-size:15px}
 td,th{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left}
 .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 .login{max-width:360px;margin:60px auto;display:grid;gap:10px}
+.steps{display:flex;gap:6px;list-style:none;margin:0 0 14px;padding:0}
+.steps li{flex:1;text-align:center;padding:8px 4px;border-radius:10px;background:var(--panel);color:var(--mute);font-size:14px}
+.steps li.now{background:var(--accent);color:#1a1500;font-weight:700}
+.steps li.done{color:var(--mine)}
+.num.sel{border-color:var(--accent);background:#4a4020}
+.num:disabled{opacity:.4}
+.num:disabled:hover{border-color:transparent}
+.ask{position:sticky;bottom:10px;z-index:5;margin-top:14px;padding:16px;border-radius:14px;background:var(--panel);border:2px solid var(--accent);box-shadow:0 8px 30px #000a}
+.ask p{margin:0 0 12px}
+.ask strong{display:block;font:400 24px/1.3 "Black Han Sans",sans-serif;color:var(--accent)}
+.ask .row{margin:0}
+.ask .row button:first-child{flex:1 1 200px;min-height:52px}
+.ask.sent{border-color:var(--mine)}.ask.sent strong{color:var(--mine)}
+.b11 .seat.sure{background:#1d6b42;color:#fff}.b11 .seat.sure small{color:#d5f5e3}
+td button{min-height:36px;padding:4px 10px;font-size:14px}
+.ok{color:var(--mine)}
+.toast{position:fixed;left:16px;right:16px;bottom:10px;z-index:6;pointer-events:none}
+.toast .msg:not(:empty){max-width:828px;margin:0 auto;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px}
 .hide{display:none!important}
 @media(max-width:420px){h1{font-size:26px}.teacher .top{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
@@ -108,7 +124,7 @@ td,th{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left}
     <div class="top">
       <div>
         <div id="tStatus" class="status"><span class="dot"></span><span id="tStatusTxt">닫힘</span></div>
-        <div>선택 완료 <span id="tCount" class="count">0</span> / <span id="tTotal">26</span>명</div>
+        <div>확정 <span id="tCount" class="count">0</span> / <span id="tTotal">26</span>명 <span id="tWait" class="sub"></span></div>
       </div>
       <button id="toggleBtn" class="big">좌석 선택 오픈</button>
     </div>
@@ -120,21 +136,27 @@ td,th{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left}
         <a id="stuUrl" href="#" target="_blank"></a>
       </div>
     </div>
-    <p class="sub">11반 좌석을 두 번 누르면 그 학생의 선택을 취소할 수 있어요.</p>
+    <p class="sub">초록 좌석은 확정, 어두운 좌석은 아직 고르는 중이에요. 좌석을 두 번 누르면 그 자리를 비울 수 있어요.</p>
   </div>
+
+  <ol id="steps" class="steps hide"><li>1 번호</li><li>2 좌석</li><li>3 확정</li></ol>
 
   <!-- 학생 1단계: 번호 고르기 -->
   <div id="stepNo" class="hide">
     <div id="sStatus1" class="status"><span class="dot"></span><span id="sStatusTxt1">연결 중…</span></div>
     <h2>내 번호를 눌러 주세요</h2>
     <div class="nums" id="nums"></div>
+    <p id="noMsg" class="msg"></p>
+    <div id="askNo" class="ask hide">
+      <p><strong id="askNoTxt"></strong>한 번 정하면 선생님만 바꿀 수 있어요. 꼭 자기 번호를 고르세요.</p>
+      <div class="row"><button id="askNoYes"></button><button id="askNoNo" class="ghost">아니요</button></div>
+    </div>
   </div>
 
   <!-- 학생 2단계: 좌석 고르기 -->
   <div id="stepSeat" class="hide">
     <div class="mehead">
-      <span><b id="meNo"></b> 의 좌석 고르기</span>
-      <button id="backBtn" class="ghost">번호 다시 고르기</button>
+      <span><b id="meNo"></b> 의 좌석</span>
     </div>
     <div id="sStatus" class="status"><span class="dot"></span><span id="sStatusTxt">연결 중…</span></div>
   </div>
@@ -152,22 +174,23 @@ td,th{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left}
       </div>
     </div>
     <p id="msg" class="msg"></p>
-    <div id="mybox" class="mybox hide">
-      <span>내 자리 <b id="mySeat"></b></span>
-      <button id="cancelBtn" class="ghost">선택 취소</button>
+    <div id="askSeat" class="ask hide">
+      <p><strong id="askSeatTxt"></strong><span id="askSeatSub"></span></p>
+      <div class="row" id="askSeatBtns"><button id="confirmBtn">자리 확정하고 선생님께 보내기</button><button id="cancelBtn" class="ghost">선택 취소</button></div>
     </div>
   </div>
 
   <!-- 교사용 명단 -->
   <div id="tList" class="hide">
     <h2 style="margin-top:22px">좌석 명단 (번호순)</h2>
-    <table><thead><tr><th>번호</th><th>좌석</th></tr></thead><tbody id="tBody"></tbody></table>
+    <p class="sub">다른 학생 번호를 잘못 고른 경우 <b>번호 풀기</b>를 누르면 그 번호와 좌석이 비워지고, 번호를 다시 고를 수 있어요.</p>
+    <table><thead><tr><th>번호</th><th>좌석</th><th>상태</th><th></th></tr></thead><tbody id="tBody"></tbody></table>
     <p id="tMissing" class="sub" style="margin-top:10px"></p>
     <div class="row">
       <button id="copyBtn" class="ghost">명단 복사</button>
       <button id="resetBtn" class="ghost">전체 초기화</button>
     </div>
-    <p id="tMsg" class="msg"></p>
+    <div class="toast"><p id="tMsg" class="msg"></p></div>
   </div>
 
   <!-- 안내 사항 -->
@@ -211,14 +234,23 @@ const SEATS = [];
 ROWS.forEach(r => (r === 'G' ? [7,8] : [7,8,9,10]).forEach(c => SEATS.push(r + c)));
 
 const $ = id => document.getElementById(id);
-let state = { open:false, seats:{}, ver:-1 };
-let myNo = '';
+const API_VERSION = 2;                                 // 서버 Code.gs 의 API_VERSION 과 같아야 함
+let state = { open:false, seats:{}, used:[], me:'', ver:-1 };
+let myNo = '';      // 서버가 이 휴대폰에 정해 준 번호
+let wantNo = '';    // 눌렀지만 아직 확인 전인 번호
 let pin = '';
 let busy = false;
 const store = {
   get(k){ try { return localStorage.getItem(k) || ''; } catch(e){ return ''; } },
   set(k,v){ try { localStorage.setItem(k,v); } catch(e){} }
 };
+
+// 이 휴대폰의 표식: 번호를 다른 휴대폰이 쓰지 못하게 하는 열쇠
+let token = store.get('seat_token');
+if (!/^[A-Za-z0-9-]{16,64}$/.test(token)) {
+  token = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
+  store.set('seat_token', token);
+}
 
 // 저장 서버(Google Apps Script) 호출. text/plain 이라 CORS 사전요청 없이 동작
 async function call(fn, args){
@@ -230,6 +262,7 @@ async function call(fn, args){
   let j;
   try { j = await res.json(); } catch(e) { throw '서버 응답이 이상해요. 잠시 후 다시 해 주세요.'; }
   if (!j.ok) throw j.error || '오류가 났어요.';
+  if (j.data.api !== API_VERSION) throw '선생님이 저장 서버를 새 버전으로 배포해야 해요.';
   return j.data;
 }
 function show(id, on){ $(id).classList.toggle('hide', !on); }
@@ -280,7 +313,7 @@ function buildNums(){
   for (let n = 1; n <= CLASS_SIZE; n++) {
     const b = el('button', 'num'); b.type = 'button'; b.id = 'n-' + n;
     b.append(el('span', '', n), el('small', '', ''));
-    b.addEventListener('click', () => pickNo(String(n)));
+    b.addEventListener('click', () => askNo(String(n)));
     numsEl.append(b);
   }
 }
@@ -288,113 +321,157 @@ function buildNums(){
 function seatOf(no){ return Object.keys(state.seats).find(id => state.seats[id].no === no) || ''; }
 
 function render(){
-  const taken = Object.keys(state.seats).length;
-  const mine = MODE === 'student' ? seatOf(myNo) : '';
-  const canPick = MODE === 'student' && state.open && !!myNo;
+  const ids = Object.keys(state.seats), student = MODE === 'student';
+  const sure = ids.filter(id => state.seats[id].ok).length;
+  const mine = student && myNo ? seatOf(myNo) : '';
+  const fixed = !!mine && state.seats[mine].ok;
+  const canPick = student && state.open && !!myNo && !fixed;
 
   SEATS.forEach(id => {
     const b = $('s-' + id), who = state.seats[id], small = b.querySelector('small');
-    b.classList.remove('taken','mine');
-    if (who) {
-      if (id === mine) { b.classList.add('mine'); small.textContent = '내 자리'; }
-      else { b.classList.add('taken'); small.textContent = who.no + '번'; }
-      b.setAttribute('aria-label', id + ' ' + who.no + '번 선택됨');
-    } else {
-      small.textContent = '';
-      b.setAttribute('aria-label', id + ' 빈자리');
-    }
-    b.disabled = MODE === 'student' ? (!canPick || (!!who && id !== mine)) : !who;
+    b.classList.toggle('mine', !!who && id === mine);
+    b.classList.toggle('sure', !!who && !student && who.ok);
+    b.classList.toggle('taken', !!who && id !== mine && (student || !who.ok));
+    small.textContent = !who ? '' : id === mine ? '내 자리' : who.no + '번';
+    b.setAttribute('aria-label', id + (who ? ' ' + who.no + '번 ' + (who.ok ? '확정' : '선택 중') : ' 빈자리'));
+    b.disabled = student ? (!canPick || (!!who && id !== mine)) : !who;
   });
 
-  if (MODE === 'student') {
-    for (let n = 1; n <= CLASS_SIZE; n++) $('n-' + n).querySelector('small').textContent = seatOf(String(n));
-    const txt1 = state.open ? '좌석 선택이 열렸어요! 번호를 누르세요.' : '아직 닫혀 있어요. 번호를 먼저 눌러 두고 기다리세요.';
-    const wait = lastErr ? '연결 안 됨: ' + lastErr : '연결 중…';
-    $('sStatus1').classList.toggle('on', state.open); $('sStatusTxt1').textContent = state.ver < 0 ? wait : txt1;
-    $('sStatus').classList.toggle('on', state.open);
-    $('sStatusTxt').textContent = state.ver < 0 ? wait : state.open
-      ? '선택 가능! 파란 칸의 빈자리를 누르세요 (남은 자리 ' + (SEATS.length - taken) + '석)'
-      : '아직 닫혀 있어요. 선생님이 오픈하면 바로 고를 수 있어요.';
+  if (student) {
+    const wait = lastErr ? '연결 안 됨: ' + lastErr : '연결 중…', on = state.ver >= 0;
+    const step = !myNo ? 0 : fixed ? 3 : mine ? 2 : 1;
+    [...$('steps').children].forEach((li, i) => { li.className = i < step ? 'done' : i === step ? 'now' : ''; });
+
+    // 1단계: 번호
+    for (let n = 1; n <= CLASS_SIZE; n++) {
+      const b = $('n-' + n), used = state.used.includes(String(n));
+      b.disabled = used; b.classList.toggle('sel', wantNo === String(n));
+      b.querySelector('small').textContent = used ? '사용 중' : '';
+    }
+    $('sStatus1').classList.toggle('on', state.open);
+    $('sStatusTxt1').textContent = !on ? wait : state.open ? '좌석 선택이 열렸어요! 내 번호를 누르세요.' : '아직 닫혀 있어요. 번호를 먼저 정해 두고 기다리세요.';
+    show('askNo', !!wantNo);
+    $('askNoTxt').textContent = wantNo + '번이 맞나요?';
+    $('askNoYes').textContent = '네, ' + wantNo + '번이에요';
+
+    // 2·3단계: 좌석과 확정
     $('meNo').textContent = myNo + '번';
-    show('mybox', !!mine);
-    $('mySeat').textContent = mine;
+    $('sStatus').classList.toggle('on', state.open || fixed);
+    $('sStatusTxt').textContent = !on ? wait
+      : fixed ? '자리 확정 완료! 선생님께 전달됐어요.'
+      : mine ? '아직 확정 전이에요. 아래 버튼을 눌러 선생님께 보내세요.'
+      : state.open ? '선택 가능! 파란 칸의 빈자리를 누르세요 (남은 자리 ' + (SEATS.length - ids.length) + '석)'
+      : '지금은 닫혀 있어요. 선생님이 오픈하면 바로 고를 수 있어요.';
+    show('askSeat', !!mine);
+    $('askSeat').classList.toggle('sent', fixed);
+    $('askSeatTxt').textContent = fixed ? myNo + '번 · ' + mine + ' 확정!' : mine + ' 자리로 할까요?';
+    $('askSeatSub').textContent = fixed ? '선생님께 보냈어요. 바꾸려면 선생님께 말씀드리세요.'
+      : '확정하면 바꿀 수 없어요.' + (state.open ? ' 다른 빈자리를 누르면 옮길 수 있어요.' : '');
+    show('askSeatBtns', !fixed);
     $('cancelBtn').disabled = !state.open;
   } else {
     $('tStatus').classList.toggle('on', state.open);
     $('tStatusTxt').textContent = state.open ? '열림 — 학생들이 선택 중' : '닫힘';
     $('toggleBtn').textContent = state.open ? '선택 마감하기' : '좌석 선택 오픈';
     $('toggleBtn').classList.toggle('close', state.open);
-    $('tCount').textContent = taken;
+    $('tCount').textContent = sure;
     $('tTotal').textContent = CLASS_SIZE;
-    const rows = Object.keys(state.seats).map(id => [state.seats[id].no, id]).sort((a,b) => a[0] - b[0]);
-    const body = $('tBody'); body.textContent = '';
-    rows.forEach(r => { const tr = el('tr'); r.forEach(v => tr.append(el('td', '', v))); body.append(tr); });
-    const missing = [];
-    for (let n = 1; n <= CLASS_SIZE; n++) if (!seatOf(String(n))) missing.push(n);
-    $('tMissing').textContent = missing.length ? '아직 안 고른 번호: ' + missing.join(', ') : '모두 골랐어요.';
+    $('tWait').textContent = ids.length > sure ? '(확정 전 ' + (ids.length - sure) + '명)' : '';
+    const body = $('tBody'), missing = []; body.textContent = '';
+    for (let n = 1; n <= CLASS_SIZE; n++) {
+      const no = String(n), id = seatOf(no);
+      if (!id && !state.used.includes(no)) { missing.push(n); continue; }
+      const tr = el('tr'), td = el('td'), b = el('button', 'ghost', '번호 풀기');
+      b.type = 'button'; b.addEventListener('click', () => teacherNo(no)); td.append(b);
+      tr.append(el('td', '', no), el('td', '', id || '-'), el('td', statusOf(no) === '확정' ? 'ok' : '', statusOf(no)), td);
+      body.append(tr);
+    }
+    $('tMissing').textContent = missing.length ? '아직 안 들어온 번호: ' + missing.join(', ') : '모두 들어왔어요.';
   }
+}
+function statusOf(no){
+  const id = seatOf(no);
+  return id ? (state.seats[id].ok ? '확정' : '확정 전') : state.used.includes(no) ? '좌석 고르기 전' : '미접속';
 }
 
 function apply(s){
   if (!s || typeof s.ver !== 'number') return;
-  if (s.classSize && s.classSize !== CLASS_SIZE) {
-    CLASS_SIZE = s.classSize; buildNums();
-    if (myNo && Number(myNo) > CLASS_SIZE) { myNo = ''; store.set('seat_no', ''); if (MODE === 'student') showStep(); }
+  if (s.classSize !== CLASS_SIZE) { CLASS_SIZE = s.classSize; buildNums(); }
+  state = s;
+  if (MODE === 'student') {
+    if (wantNo && s.used.includes(wantNo)) wantNo = '';
+    if (s.me !== myNo) {
+      const lost = myNo && !s.me;
+      myNo = s.me; wantNo = '';
+      say($('msg'), ''); say($('noMsg'), lost ? '선생님이 번호를 풀어 주셨어요. 번호를 다시 골라 주세요.' : '', 'ok');
+      showStep(); return;
+    }
   }
-  state = s; render();
+  render();
 }
 
 // ---------- 실시간 갱신 (폴링) ----------
 let fails = 0, lastErr = '';
+let acts = 0;   // 버튼을 누른 사이에 도착한 옛 상태는 버리기 위한 번호
 async function poll(){
-  try { const s = await call('getState', []); fails = 0; lastErr = ''; if (s.ver !== state.ver || s.classSize !== CLASS_SIZE) apply(s); }
-  catch(e){ fails++; lastErr = String(e); if (state.ver < 0) render(); }
+  const at = acts;
+  try {
+    const s = await call('getState', MODE === 'student' ? [token] : []);
+    fails = 0; lastErr = '';
+    if (at === acts && (s.ver !== state.ver || (MODE === 'student' && s.me !== myNo))) apply(s);
+  } catch(e){ fails++; lastErr = String(e); if (state.ver < 0) render(); }
   const base = state.open ? 2000 : 3500;
   setTimeout(poll, base + Math.random() * 1200 + Math.min(fails, 5) * 1500);
 }
 
 // ---------- 학생 동작 ----------
-function pickNo(no){
-  myNo = no; store.set('seat_no', no);
-  say($('msg'), '');
-  showStep();
-  window.scrollTo(0, 0);
-}
 function showStep(){
   const has = !!myNo;
-  show('stepNo', !has); show('stepSeat', has); show('hallBox', has);
+  show('steps', true); show('stepNo', !has); show('stepSeat', has); show('hallBox', has);
   render();
   if (has) centerOurs();
+}
+// 서버에 요청하고 결과를 반영. 실패하면 이유를 보여 주고 최신 상태를 다시 받음
+async function act(msg, doing, fn, args, done){
+  if (busy) return; busy = true; acts++;
+  say(msg, doing);
+  ['askNoYes','confirmBtn'].forEach(i => { $(i).disabled = true; });
+  try {
+    const s = await call(fn, args); acts++; apply(s); say(msg, done, 'ok');
+  } catch(e) {
+    try { const s = await call('getState', [token]); acts++; apply(s); } catch(_){}
+    say(msg, e, 'err');
+  }
+  ['askNoYes','confirmBtn'].forEach(i => { $(i).disabled = false; });
+  busy = false;
+}
+function askNo(no){ if (busy) return; wantNo = no; say($('noMsg'), ''); render(); }
+async function fixNo(){
+  await act($('noMsg'), '번호를 정하는 중…', 'registerNo', [wantNo, token], '');
+  if (myNo) window.scrollTo(0, 0);
 }
 async function onSeat(id){
   if (MODE === 'teacher') return teacherSeat(id);
   if (busy || !myNo || id === seatOf(myNo)) return;
-  busy = true;
-  const msg = $('msg'), b = $('s-' + id);
-  b.classList.add('pending');
-  say(msg, id + ' 선택하는 중…');
-  try {
-    apply(await call('claimSeat', [id, myNo]));
-    say(msg, myNo + '번, ' + id + ' 좌석이 내 자리가 되었어요!', 'ok');
-  } catch(e) {
-    say(msg, e, 'err');
-    try { apply(await call('getState', [])); } catch(_){}
-  }
-  b.classList.remove('pending'); busy = false;
+  const b = $('s-' + id); b.classList.add('pending');
+  await act($('msg'), id + ' 선택하는 중…', 'claimSeat', [id, token], id + ' 자리를 잡아 뒀어요. 확정 버튼까지 눌러 주세요.');
+  b.classList.remove('pending');
 }
-async function cancelMine(){
-  if (busy) return; busy = true;
-  try { apply(await call('releaseMine', [myNo])); say($('msg'), '선택을 취소했어요.', 'ok'); }
-  catch(e){ say($('msg'), e, 'err'); }
-  busy = false;
-}
+function confirmMine(){ return act($('msg'), '선생님께 보내는 중…', 'confirmSeat', [seatOf(myNo), token], ''); }
+function cancelMine(){ return act($('msg'), '취소하는 중…', 'releaseMine', [token], '선택을 취소했어요.'); }
 
 // ---------- 교사 동작 ----------
-let pendingRelease = '', pendingReset = false;
+let pendingRelease = '', pendingReset = false, pendingNo = '';
+async function teacherNo(no){
+  const m = $('tMsg');
+  if (pendingNo !== no) { pendingNo = no; say(m, no + '번을 풀면 고른 좌석도 비워져요. 맞으면 한 번 더 누르세요.', 'err'); return; }
+  pendingNo = '';
+  try { apply(await call('teacherReleaseNo', [pin, no])); say(m, no + '번을 풀었어요. 이제 번호를 다시 고를 수 있어요.', 'ok'); } catch(e){ say(m, e, 'err'); }
+}
 async function teacherSeat(id){
   const who = state.seats[id]; if (!who) return;
   const m = $('tMsg');
-  if (pendingRelease !== id) { pendingRelease = id; say(m, id + ' (' + who.no + '번) 선택을 취소하려면 한 번 더 누르세요.', 'err'); return; }
+  if (pendingRelease !== id) { pendingRelease = id; say(m, id + ' (' + who.no + '번) 자리를 비우려면 한 번 더 누르세요.', 'err'); return; }
   pendingRelease = '';
   try { apply(await call('teacherRelease', [pin, id])); say(m, id + ' 좌석을 비웠어요.', 'ok'); } catch(e){ say(m, e, 'err'); }
 }
@@ -405,13 +482,13 @@ async function toggleOpen(){
 }
 async function resetAll(){
   const m = $('tMsg');
-  if (!pendingReset) { pendingReset = true; say(m, '모든 좌석 선택이 지워지고 닫힘 상태가 됩니다. 정말이면 한 번 더 누르세요.', 'err'); return; }
+  if (!pendingReset) { pendingReset = true; say(m, '모든 번호와 좌석 선택이 지워지고 닫힘 상태가 됩니다. 정말이면 한 번 더 누르세요.', 'err'); return; }
   pendingReset = false;
   try { apply(await call('resetAll', [pin])); say(m, '초기화했어요.', 'ok'); } catch(e){ say(m, e, 'err'); }
 }
 async function copyList(){
-  const lines = ['번호\t좌석'];
-  for (let n = 1; n <= CLASS_SIZE; n++) lines.push(n + '\t' + seatOf(String(n)));
+  const lines = ['번호\t좌석\t상태'];
+  for (let n = 1; n <= CLASS_SIZE; n++) lines.push(n + '\t' + seatOf(String(n)) + '\t' + statusOf(String(n)));
   try { await navigator.clipboard.writeText(lines.join('\n')); say($('tMsg'), '명단을 복사했어요. 엑셀이나 한글에 붙여넣기 하세요.', 'ok'); }
   catch(e){ say($('tMsg'), '복사가 막혀 있어요. 표를 드래그해서 복사하세요.', 'err'); }
 }
@@ -439,9 +516,9 @@ if (MODE === 'teacher') {
   $('copyBtn').addEventListener('click', copyList);
   const saved = store.get('seat_pin'); if (saved) { $('pin').value = saved; login(); }
 } else {
-  const saved = store.get('seat_no');
-  myNo = Number(saved) >= 1 ? saved : '';   // 학생 수를 받아오면 apply()에서 다시 확인
-  $('backBtn').addEventListener('click', () => { myNo = ''; store.set('seat_no', ''); say($('msg'), ''); showStep(); });
+  $('askNoYes').addEventListener('click', fixNo);
+  $('askNoNo').addEventListener('click', () => { wantNo = ''; render(); });
+  $('confirmBtn').addEventListener('click', confirmMine);
   $('cancelBtn').addEventListener('click', cancelMine);
   showStep(); poll();
 }
