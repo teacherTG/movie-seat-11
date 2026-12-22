@@ -105,6 +105,22 @@ td button{min-height:36px;padding:4px 10px;font-size:14px}
 .ok{color:var(--mine)}
 .toast{position:fixed;left:16px;right:16px;bottom:10px;z-index:6;pointer-events:none}
 .toast .msg:not(:empty){max-width:828px;margin:0 auto;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px}
+.tabs button{background:var(--panel);color:var(--mute);border:2px solid transparent;font-size:18px;min-height:54px}
+.tabs button[aria-pressed=true]{background:#4a4020;color:var(--accent);border-color:var(--accent)}
+.qrbar{margin-bottom:12px}
+.rtop{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.rtop p{margin:0}
+#rHall .b11 .seat{background:var(--taken);color:var(--mute);cursor:default;font-size:12px}
+#rHall .b11 .seat small{font:400 24px/1 "Black Han Sans",sans-serif;color:inherit;margin-top:2px}
+#rHall .b11 .seat.roll{color:var(--accent)}
+#rHall .b11 .seat.set{background:#1d6b42;color:#fff}
+.outs{display:grid;grid-template-columns:repeat(auto-fill,minmax(48px,1fr));gap:6px;margin:10px 0 0}
+.outs button{background:#2b2733;color:var(--ink);padding:4px}
+.outs button[aria-pressed=true]{background:transparent;color:var(--mute);border:1px dashed var(--mute);text-decoration:line-through}
+.rlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:6px;margin:0;padding:0;list-style:none}
+.rlist li{display:flex;justify-content:space-between;padding:8px 12px;border-radius:8px;background:var(--panel)}
+.rlist b{color:var(--mine)}
 .hide{display:none!important}
 @media(max-width:420px){h1{font-size:26px}.teacher .top{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
@@ -113,7 +129,7 @@ td button{min-height:36px;padding:4px 10px;font-size:14px}
 <body>
 <main id="app">
   <h1>11반 영화관 좌석 선택</h1>
-  <p class="sub">5관 · 12월 24일 · 선착순</p>
+  <p class="sub">5관 · 12월 24일 · <span id="modeTxt">선착순</span></p>
 
   <!-- 교사 로그인 -->
   <div id="tLogin" class="login hide">
@@ -121,6 +137,12 @@ td button{min-height:36px;padding:4px 10px;font-size:14px}
     <input id="pin" type="password" inputmode="numeric" placeholder="교사 비밀번호" autocomplete="off">
     <button id="pinBtn">들어가기</button>
     <p id="pinMsg" class="msg err"></p>
+  </div>
+
+  <!-- 교사: 방식 고르기 -->
+  <div id="tTabs" class="tabs hide">
+    <button id="tabFirst" type="button">선착순</button>
+    <button id="tabRandom" type="button">랜덤뽑기</button>
   </div>
 
   <!-- 교사 패널 -->
@@ -132,7 +154,8 @@ td button{min-height:36px;padding:4px 10px;font-size:14px}
       </div>
       <button id="toggleBtn" class="big">좌석 선택 오픈</button>
     </div>
-    <div class="qrwrap">
+    <button id="qrBtn" class="ghost qrbar" type="button" aria-controls="qrBox"></button>
+    <div id="qrBox" class="qrwrap">
       <div class="qr" id="qr"></div>
       <div>
         <h2>학생 접속 QR</h2>
@@ -196,8 +219,31 @@ td button{min-height:36px;padding:4px 10px;font-size:14px}
       <button id="copyBtn" class="ghost">명단 복사</button>
       <button id="resetBtn" class="ghost">전체 초기화</button>
     </div>
-    <div class="toast"><p id="tMsg" class="msg"></p></div>
   </div>
+
+  <!-- 교사용 랜덤뽑기 -->
+  <div id="rPanel" class="hide">
+    <div class="rtop">
+      <p id="rInfo" class="sub"></p>
+      <button id="drawBtn" class="big" type="button">자리뽑기</button>
+    </div>
+    <div class="hall" id="rHall">
+      <div class="screen">SCREEN</div>
+      <div class="scroll"><div class="blocks" id="rBlocks"></div></div>
+    </div>
+    <h2 style="margin-top:22px">빠지는 번호</h2>
+    <p class="sub" style="margin:0">결석하거나 자리가 필요 없는 번호를 눌러 두면 빼고 뽑아요.</p>
+    <div id="rOuts" class="outs"></div>
+    <div id="rResult" class="hide">
+      <h2 style="margin-top:22px">뽑은 결과 (번호순)</h2>
+      <ol id="rList" class="rlist"></ol>
+      <div class="row">
+        <button id="rCopy" class="ghost" type="button">결과 복사</button>
+        <button id="rClear" class="ghost" type="button">결과 지우기</button>
+      </div>
+    </div>
+  </div>
+  <div class="toast"><p id="tMsg" class="msg"></p></div>
 
   <!-- 안내 사항 -->
   <section class="notice">
@@ -277,10 +323,8 @@ function say(el, text, kind){ el.textContent = text; el.className = 'msg' + (kin
 function el(tag, cls, text){ const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 
 // ---------- 좌석도 그리기 ----------
-const blocksEl = $('blocks');
-BLOCKS.forEach(B => {
+function drawHall(root, prefix, onClick){ BLOCKS.forEach(B => {
   const box = el('div', 'blk ' + B.key + (B.key === 'b11' ? '' : ' o'));
-  box.id = 'blk-' + B.key;
   box.append(el('h3', '', B.key === 'b11' ? '11반 (우리 반)' : B.name));
   const g = el('div', 'g');
   ROWS.forEach(r => B.cols.forEach(c => {
@@ -295,16 +339,18 @@ BLOCKS.forEach(B => {
       s.setAttribute('aria-label', B.name + ' ' + id + ' (선택 불가)');
       g.append(s); return;
     }
-    const b = el('button', 'seat'); b.id = 's-' + id; b.type = 'button';
+    const b = el(onClick ? 'button' : 'div', 'seat'); b.id = prefix + id;
     b.append(el('span', '', id), el('small', '', ''));
-    b.addEventListener('click', () => onSeat(id));
+    if (onClick) { b.type = 'button'; b.addEventListener('click', () => onClick(id)); }
     g.append(b);
   }));
   box.append(g);
-  blocksEl.append(box);
-});
-function centerOurs(){
-  const sc = $('hallScroll'), b = $('blk-b11');
+  root.append(box);
+}); }
+const blocksEl = $('blocks');
+drawHall(blocksEl, 's-', id => onSeat(id));
+function centerOurs(sc = $('hallScroll')){
+  const b = sc.querySelector('.b11');
   if (sc.scrollWidth > sc.clientWidth) sc.scrollLeft = b.offsetLeft - (sc.clientWidth - b.offsetWidth) / 2;
 }
 // 화면 크기·글꼴이 바뀌면 다시 11반을 가운데로 (학생이 직접 밀기 전까지)
@@ -504,13 +550,103 @@ async function login(){
   try {
     apply(await call('teacherLogin', [p]));
     pin = p; store.set('seat_pin', p);
-    show('tLogin', false); show('tPanel', true); show('hallBox', true); show('tList', true);
-    centerOurs(); buildQR(); poll();
+    show('tLogin', false); show('tTabs', true);
+    buildQR(); showQR(store.get('seat_qr') !== 'closed');
+    buildRandom(); showView(store.get('seat_view')); poll();
   } catch(e){ say($('pinMsg'), e, 'err'); }
 }
 function buildQR(){
   $('stuUrl').textContent = APP_URL; $('stuUrl').href = APP_URL;
   if (window.QRCode) new QRCode($('qr'), { text: APP_URL, width: 200, height: 200, correctLevel: QRCode.CorrectLevel.M });
+}
+
+function showQR(on){
+  show('qrBox', on); store.set('seat_qr', on ? 'open' : 'closed');
+  $('qrBtn').textContent = on ? 'QR 코드 닫기' : 'QR 코드 열기';
+  $('qrBtn').setAttribute('aria-expanded', on);
+}
+function showView(v){
+  const rnd = v === 'random';
+  store.set('seat_view', rnd ? 'random' : 'first');
+  $('tabFirst').setAttribute('aria-pressed', !rnd); $('tabRandom').setAttribute('aria-pressed', rnd);
+  ['tPanel','hallBox','tList'].forEach(i => show(i, !rnd)); show('rPanel', rnd);
+  $('modeTxt').textContent = rnd ? '랜덤뽑기' : '선착순';
+  say($('tMsg'), ''); pendingDraw = pendingClear = false;
+  centerOurs(rnd ? $('rBlocks').parentNode : undefined);
+}
+
+// ---------- 랜덤뽑기 (결과는 이 브라우저에만 저장) ----------
+let draw = null;          // { t: 뽑은 시각, seats: { A7: '3' }, rest: ['27'] }
+let outs = [];            // 빠지는 번호
+let rolling = false, pendingDraw = false, pendingClear = false;
+function randInt(n){ return crypto.getRandomValues(new Uint32Array(1))[0] % n; }
+function shuffle(a){ a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = randInt(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function players(){ return Array.from({ length: CLASS_SIZE }, (_, i) => String(i + 1)).filter(n => !outs.includes(n)); }
+
+function buildRandom(){
+  try { draw = JSON.parse(store.get('seat_random')) || null; } catch(e){ draw = null; }
+  try { outs = JSON.parse(store.get('seat_outs')) || []; } catch(e){ outs = []; }
+  if (!$('rBlocks').children.length) {
+    drawHall($('rBlocks'), 'r-', null);
+    new ResizeObserver(() => centerOurs($('rBlocks').parentNode)).observe($('rBlocks').parentNode);
+  }
+  $('rOuts').textContent = '';
+  for (let n = 1; n <= CLASS_SIZE; n++) {
+    const no = String(n), b = el('button', '', no); b.type = 'button'; b.dataset.no = no;
+    b.addEventListener('click', () => {
+      outs = outs.includes(no) ? outs.filter(o => o !== no) : outs.concat(no);
+      store.set('seat_outs', JSON.stringify(outs)); renderRandom();
+    });
+    $('rOuts').append(b);
+  }
+  renderRandom();
+}
+function paint(id, no, cls){ const b = $('r-' + id); b.className = 'seat' + (cls ? ' ' + cls : ''); b.querySelector('small').textContent = no || ''; }
+function renderRandom(){
+  [...$('rOuts').children].forEach(b => { b.setAttribute('aria-pressed', outs.includes(b.dataset.no)); b.disabled = rolling; });
+  $('drawBtn').disabled = rolling || !players().length;
+  $('drawBtn').textContent = rolling ? '뽑는 중…' : draw ? '다시 뽑기' : '자리뽑기';
+  if (rolling) { $('rInfo').textContent = '두구두구…'; show('rResult', false); return; }
+  SEATS.forEach(id => { const no = draw && draw.seats[id]; paint(id, no, no && 'set'); });
+  $('rInfo').textContent = draw ? draw.t + '에 뽑은 결과예요.' + (draw.rest.length ? ' 좌석이 모자라 못 받은 번호: ' + draw.rest.join(', ') : '')
+    : players().length + '명의 자리를 무작위로 정해요.';
+  show('rResult', !!draw);
+  $('rList').textContent = '';
+  if (draw) Object.entries(draw.seats).sort((a, b) => a[1] - b[1]).forEach(([id, no]) => {
+    const li = el('li'); li.append(el('span', '', no + '번'), el('b', '', id)); $('rList').append(li);
+  });
+}
+async function drawSeats(){
+  if (rolling) return;
+  if (draw && !pendingDraw) { pendingDraw = true; say($('tMsg'), '지금 결과가 사라지고 새로 뽑아요. 맞으면 한 번 더 누르세요.', 'err'); return; }
+  pendingDraw = pendingClear = false; say($('tMsg'), '');
+  const nos = shuffle(players()), seats = {};
+  shuffle(SEATS).forEach((id, i) => { if (nos[i]) seats[id] = nos[i]; });
+  const now = new Date();
+  const next = { t: (now.getMonth() + 1) + '월 ' + now.getDate() + '일 ' + now.getHours() + '시 ' + String(now.getMinutes()).padStart(2, '0') + '분', seats, rest: nos.slice(SEATS.length) };
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    rolling = true; renderRandom();
+    const wait = ms => new Promise(r => setTimeout(r, ms));
+    const left = SEATS.slice();
+    for (let i = 0; left.length; i++) {              // 숫자가 돌다가 앞줄부터 한 자리씩 멈춤
+      left.forEach(id => paint(id, nos[randInt(nos.length)], 'roll'));
+      if (i >= 12) { const id = left.shift(); paint(id, seats[id], seats[id] && 'set'); }
+      await wait(i < 12 ? 80 : 130);
+    }
+    rolling = false;
+  }
+  draw = next; store.set('seat_random', JSON.stringify(draw)); renderRandom();
+}
+async function copyDraw(){
+  const lines = ['번호\t좌석'], at = {};
+  Object.entries(draw.seats).forEach(([id, no]) => { at[no] = id; });
+  for (let n = 1; n <= CLASS_SIZE; n++) lines.push(n + '\t' + (at[n] || ''));
+  try { await navigator.clipboard.writeText(lines.join('\n')); say($('tMsg'), '결과를 복사했어요. 엑셀이나 한글에 붙여넣기 하세요.', 'ok'); }
+  catch(e){ say($('tMsg'), '복사가 막혀 있어요. 결과를 드래그해서 복사하세요.', 'err'); }
+}
+function clearDraw(){
+  if (!pendingClear) { pendingClear = true; say($('tMsg'), '뽑은 결과를 지울까요? 맞으면 한 번 더 누르세요.', 'err'); return; }
+  pendingClear = pendingDraw = false; draw = null; store.set('seat_random', ''); say($('tMsg'), '결과를 지웠어요.', 'ok'); renderRandom();
 }
 
 // ---------- 시작 ----------
@@ -521,6 +657,12 @@ if (MODE === 'teacher') {
   $('toggleBtn').addEventListener('click', toggleOpen);
   $('resetBtn').addEventListener('click', resetAll);
   $('copyBtn').addEventListener('click', copyList);
+  $('qrBtn').addEventListener('click', () => showQR($('qrBox').classList.contains('hide')));
+  $('tabFirst').addEventListener('click', () => showView('first'));
+  $('tabRandom').addEventListener('click', () => showView('random'));
+  $('drawBtn').addEventListener('click', drawSeats);
+  $('rCopy').addEventListener('click', copyDraw);
+  $('rClear').addEventListener('click', clearDraw);
   const saved = store.get('seat_pin'); if (saved) { $('pin').value = saved; login(); }
 } else {
   $('askNoYes').addEventListener('click', fixNo);
